@@ -1,0 +1,13 @@
+# Temp files
+**/*~
+**/*.swp
+**/#*
+
+# Binaries
+bin
+**/*.jar
+
+# Outputs
+**/*.dat
+**/*.fits*
+
