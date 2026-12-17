@@ -885,7 +885,7 @@ public class DeshimaData implements Cloneable {
                 // signal.frameDep[frame.idx] = (float) (frame.weight * C * C / sumw);
             }
 
-            signal.gain[idx] += dG;
+            signal.gain[idx] += (float) dG;
             signal.solvedGains[idx] = true;
         }
 
@@ -913,7 +913,7 @@ public class DeshimaData implements Cloneable {
                 // signal.nlFrameDep[frame.idx] = (float) (frame.weight / sumw);
             }
 
-            signal.nonlinear[idx] += dNL;
+            signal.nonlinear[idx] += (float) dNL;
             signal.solvedNL[idx] = true;
         }
 
@@ -1137,7 +1137,7 @@ public class DeshimaData implements Cloneable {
             }
 
             signal.solvedSignal[idx] = true;
-            signal.value[idx] += dC;
+            signal.value[idx] += (float) dC;
             signal.weight[idx] = (float) sumw;
         }
 

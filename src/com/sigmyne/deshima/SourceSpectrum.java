@@ -307,7 +307,7 @@ class SourceSpectrum {
 
         for(Bin bin : flattened.bins) if(bin.isValid()) if(bin.frequency >= fromf && bin.frequency < tof) {
             int c = (int) Math.floor((bin.frequency - fromf) / df);
-            spec[c] += bin.weight * bin.flux;
+            spec[c] += (float) (bin.weight * bin.flux);
         }
 
         int coarse = 1;
