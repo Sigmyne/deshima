@@ -11,7 +11,7 @@ import com.sigmyne.deshima.SourceSpectrum.Continuum;
 import jnum.data.DataPoint;
 import jnum.math.specialfunctions.CumulativeNormalDistribution;
 
-public class DeshimaZExtractor {
+public class RedshiftExtractor {
 
     public static double R = 300.0;
     public static double threshold = 3.0;

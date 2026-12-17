@@ -6,7 +6,7 @@ import java.util.StringTokenizer;
 
 import jnum.math.Range;
 
-public class DeshimaCombiner {
+public class SourceCombiner {
 
     public static void usage() {
         PrintStream out = System.out;

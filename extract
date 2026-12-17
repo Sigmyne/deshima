@@ -17,4 +17,4 @@ cd $CURRENT_DIR
 
 export CLASSPATH=$DESHIMA/bin:$DESHIMA/jar/jnum.jar:$DESHIMA/jar/fits.jar
 
-$JAVA com.sigmyne.deshima.DeshimaZExtractor ${1+"$@"}
+$JAVA com.sigmyne.deshima.RedshiftExtractor ${1+"$@"}
