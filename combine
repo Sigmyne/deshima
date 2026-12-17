@@ -15,6 +15,6 @@ done
 DESHIMA=`pwd`
 cd $CURRENT_DIR
 
-export CLASSPATH=$DESHIMA/bin:$DESHIMA/resources/jnum.jar:$DESHIMA/resources/fits.jar
+export CLASSPATH=$DESHIMA/bin:$DESHIMA/jar/jnum.jar:$DESHIMA/jar/fits.jar
 
 $JAVA com.sigmyne.deshima.DeshimaCombiner ${1+"$@"}
