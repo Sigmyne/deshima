@@ -12,17 +12,14 @@ public class DeshimaReduce {
     static ArrayList<DeshimaData> scans = new ArrayList<>();
     static SourceSpectrum source = new SourceSpectrum();
 
+    // Configurable settings
     static int rounds = 10;
     static int nodCycles = 2;
     static double spikeLevel = 6.0;
     static boolean cushion = false;
-    static boolean nonlinear = false;
-    static boolean adr = false;
-    static boolean aliasing = true;
+
     static String outPath = "." + File.separator;
     static String sourceName = "source";
-    static boolean covariance = false;
-    static boolean diagnostics = false;
     static String logFile = null;
     static int probeChannel = 0;
 
@@ -56,8 +53,13 @@ public class DeshimaReduce {
 
         DeshimaData.bandpass = new DeshimaBandpass();
 
-        // Switches / settings
-        boolean isBright = true;
+        // Switches
+        boolean faint = false;
+        boolean nonlinear = false;
+        boolean adr = false;
+        boolean aliasing = true;
+        boolean covariance = false;
+        boolean diagnostics = false;
 
         if(args.length == 0) usage();
 
@@ -67,7 +69,7 @@ public class DeshimaReduce {
                 StringTokenizer tokens = new StringTokenizer(arg.substring(1), "= \t");
                 String key = tokens.nextToken();
 
-                if(key.equals("faint")) isBright = false;
+                if(key.equals("faint")) faint = true;
                 else if(key.equals("noalias")) aliasing = false;
                 else if(key.equals("cushion")) cushion = true;
                 else if(key.equals("nonlinear")) nonlinear = true;
@@ -94,7 +96,7 @@ public class DeshimaReduce {
         for(int i = 0; i < rounds; i++) {
             System.out.println("Round " + (i + 1) + ":");
 
-            if(isBright) solveSource(source);
+            if(!faint) solveSource(source);
 
             for(DeshimaData data : scans) {
                 data.calcChopResponse();
@@ -139,7 +141,7 @@ public class DeshimaReduce {
             System.out.println();
         }
 
-        if(!isBright) solveSource(source);
+        if(faint) solveSource(source);
 
         if(aliasing) source.addAliasedBins(DeshimaData.bandpass);
         else source.removeAliasedBins(DeshimaData.bandpass);

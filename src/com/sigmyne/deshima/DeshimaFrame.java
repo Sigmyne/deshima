@@ -74,6 +74,8 @@ public class DeshimaFrame {
     /** Number of spikes removed by the de-spiking step */
     int spikes;
 
+    double dp;
+
     void read(String line, List<DeshimaChannel> channels) throws IllegalStateException {
         StringTokenizer tokens = new StringTokenizer(line, " \t\r,");
 
@@ -130,8 +132,7 @@ public class DeshimaFrame {
         if(removeFromChannels == null) removeFromChannels = signal.selection;
         for(DeshimaChannel channel : removeFromChannels) {
             data[channel.idx] -= signal.gain[channel.idx] * dC + signal.nonlinear[channel.idx] * (2.0 * signal.value[idx] + dC) * dC;
-            // FIXME accumulate over all frames in thread safe way...
-            // signal.channelDep[channel.idx] = (float) (channel.weight / sumw);
+            dp += channel.weight / sumw;
         }
 
         signal.solvedSignal[idx] = true;

@@ -566,13 +566,17 @@ public class DeshimaData implements Cloneable {
 
     public void decorrelate(String signalName, ArrayList<DeshimaChannel> selection) {
         final Signal s = getSignal(signalName, selection);
+        s.clearChannelDeps();
         frames.parallelStream().forEach(f -> f.decorrelate(s));
+        s.applyChannelDeps();
     }
 
     public void calcGains(String signalName) {
         Signal s = signals.get(signalName);
         if(s == null) throw new IllegalStateException("No signal for name '" + signalName + "'");
+        s.clearFrameDeps();
         s.selection.parallelStream().forEach(c -> c.solveGains(s, frames));
+        s.applyFrameDeps();
     }
 
     public void flagGains(String signalName, double min, double max) {
@@ -584,13 +588,19 @@ public class DeshimaData implements Cloneable {
     public void calcNonlinearity(String signalName) {
         Signal s = signals.get(signalName);
         if(s == null) throw new IllegalStateException("No signal for name '" + signalName + "'");
+        s.clearNLFrameDeps();
         s.selection.parallelStream().forEach(c -> c.solveNonlinearity(s, frames));
+        s.applyFrameDeps();
     }
 
     public void calcChopResponse() {
         // Solve for each side of the chopper wheel separately
         final Signal chop0 = getChopSignal(0);
         final Signal chop1 = getChopSignal(1);
+
+        chop0.clearFrameDeps();
+        chop1.clearFrameDeps();
+
         channels.parallelStream().forEach(c -> c.solveGains(chop0, frames));
         channels.parallelStream().forEach(c -> c.solveGains(chop1, frames));
     }
@@ -737,6 +747,43 @@ public class DeshimaData implements Cloneable {
             solvedNL = new boolean[channels.size()];
         }
 
+        private void clearFrameDeps() {
+            Arrays.fill(frameDep, 0.0F);
+            for(DeshimaFrame f : frames) f.dp = 0.0;
+        }
+
+        private void clearNLFrameDeps() {
+            Arrays.fill(nlFrameDep, 0.0F);
+            for(DeshimaFrame f : frames) f.dp = 0.0;
+        }
+
+        private void clearChannelDeps() {
+            Arrays.fill(channelDep, 0.0F);
+            for(DeshimaChannel c : channels) c.dp = 0.0;
+        }
+
+        private void applyFrameDeps() {
+            for(DeshimaFrame f : frames) {
+                frameDep[f.idx] = (float) f.dp;
+                f.dp = 0.0;
+            }
+        }
+
+        private void applyNLFrameDeps() {
+            for(DeshimaFrame f : frames) {
+                nlFrameDep[f.idx] = (float) f.dp;
+                f.dp = 0.0;
+            }
+        }
+
+        private void applyChannelDeps() {
+            for(DeshimaChannel c : channels) {
+                channelDep[c.idx] = (float) c.dp;
+                c.dp = 0.0;
+
+            }
+        }
+
         public void printStats() {
             double sum = 0.0, sum2 = 0.0;
             int n = 0;
@@ -748,19 +795,6 @@ public class DeshimaData implements Cloneable {
             }
 
             System.out.print(" [" + Util.f5.format(sum / n) + ":" + Util.f5.format(Math.sqrt(sum2 / n - sum / n * sum / n)) + "]");
-        }
-
-        public double dep(DeshimaChannel c) {
-            double dp = channelDep[c.idx];
-            if(solvedGains[c.idx]) dp += 1.0;
-            if(solvedNL[c.idx]) dp += 1.0;
-            return dp;
-        }
-
-        public double dep(DeshimaFrame f) {
-            double dp = frameDep[f.idx];
-            if(solvedSignal[f.idx]) dp += 1.0;
-            return dp;
         }
 
         public void add(Signal s) { for(int t = 0; t < frames.size(); t++) value[t] += s.value[t]; }

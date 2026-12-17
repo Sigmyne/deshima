@@ -37,6 +37,8 @@ public class DeshimaChannel implements Cloneable, Comparable<DeshimaChannel> {
     float Q;
     float lineCoupling = 1.0F;
 
+    double dp;
+
     @Override
     public DeshimaChannel clone() {
         try {
@@ -176,10 +178,10 @@ public class DeshimaChannel implements Cloneable, Comparable<DeshimaChannel> {
         double dG = sum / sumw;
 
         for(DeshimaFrame frame : frames) {
-            frame.data[idx] -= dG * signal.value[frame.idx];
+            double C = signal.value[frame.idx];
+            frame.data[idx] -= dG * C;
+            dp += frame.weight * C * C / sumw;
 
-            // FIXME accumulate over all frames in thread-safe way
-            // signal.frameDep[frame.idx] = (float) (frame.weight * C * C / sumw);
         }
 
         signal.gain[idx] += (float) dG;
@@ -206,8 +208,7 @@ public class DeshimaChannel implements Cloneable, Comparable<DeshimaChannel> {
         for(DeshimaFrame frame : frames) {
             double C = signal.value[frame.idx];
             frame.data[idx] -= dNL * C * C;
-            // FIXME accumulate over all frames in thread-safe way
-            // signal.nlFrameDep[frame.idx] = (float) (frame.weight / sumw);
+            dp += frame.weight / sumw;
         }
 
         signal.nonlinear[idx] += (float) dNL;
