@@ -21,7 +21,7 @@ public class RedshiftExtractor {
 
     public static void usage() {
         PrintStream out = System.out;
-        out.println("extract -- DESHIMA redshift extraction by (Attila Kovacs)\n");
+        out.println("zextract -- DESHIMA redshift extraction by (Attila Kovacs)\n");
         out.println("Syntax: extract [OPTIONS] source-spectrum");
         out.println("Options:");
         out.println("   -R=<x>              Assume spectral resolving power of <x> (default: 300).");

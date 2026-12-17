@@ -10,7 +10,7 @@ public class SourceCombiner {
 
     public static void usage() {
         PrintStream out = System.out;
-        out.println("combine -- Co-add DESHIMA spectra (by Attila Kovacs)\n");
+        out.println("combine -- Combine DESHIMA source spectra (by Attila Kovacs)\n");
         out.println("Syntax: combine [OPTIONS] source-spectrum [[OPTION] source-spectrum ...]");
         out.println("Options:");
         out.println("   -weight              Noise weight input spectra before co-adding.");
@@ -19,7 +19,7 @@ public class SourceCombiner {
         out.println("   -kill=<from-to>      Discard data in bins within the specified frequency range (GHz).");
         out.println("   -notch=<l>           Notch filter for cavities of length l (m).");
         out.println("   -out=<filename>      Output filename for source (default: 'combined.dat').");
-        out.println("   -fft=<filename>      Write FFT to specified filename.");
+        out.println("   -fft=<filename>      Write FFT of spectrum to specified filename.");
         out.println();
         System.exit(0);
     }
