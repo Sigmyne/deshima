@@ -5,11 +5,11 @@ This is software for the DESHIMA on-chip spectrometer instrument from TU Delft, 
 
 ## Dependencies and build
 
-This repository contains only the source code, DESHIMA characterization resources, and the executable bash scripts. To use it, you must first compile the source, and place the dependent libraries into a `jar/` sub-directory.
+This repository contains only the source code, DESHIMA characterization resources, and the executable bash scripts. To use it, you must first compile the source, and place (or link) the dependent libraries into a `jar/` sub-directory.
 
 ### Building
 
-Currently the repository does not contain configuration for a build system (in the future, it may get a Maven build config). However, it does contain configuration for the Eclipse IDE, which can be used both to edit the code, and to build it efforlessly. As such, the current recomnedation is for you to install Eclipse IDE.
+Currently the repository does not contain configuration for a build system (in the future, it may get a Maven build support). However, it does contain configuration for the Eclipse IDE, which can be used both to edit the code, and to build it efforlessly. As such, the current recommendation is for you to install Eclipse IDE.
 
 Start up Eclipse, select `New...` in the `File` menu, then `Java Project` (under `Java`), navigate to the `deshima/` directory of this repo on your computer, and then click `Finish`.
 
