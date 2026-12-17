@@ -564,26 +564,26 @@ public class DeshimaData implements Cloneable {
 
     public void levelChops(int cycles) { channels.parallelStream().forEach(c -> c.levelChops(frames, cycles)); }
 
-    public void decorrelate(String name, ArrayList<DeshimaChannel> selection) {
-        final Signal s = getSignal(name, selection);
+    public void decorrelate(String signalName, ArrayList<DeshimaChannel> selection) {
+        final Signal s = getSignal(signalName, selection);
         frames.parallelStream().forEach(f -> f.decorrelate(s));
     }
 
-    public void calcGains(String name) {
-        Signal s = signals.get(name);
-        if(s == null) throw new IllegalStateException("No signal for name '" + name + "'");
+    public void calcGains(String signalName) {
+        Signal s = signals.get(signalName);
+        if(s == null) throw new IllegalStateException("No signal for name '" + signalName + "'");
         s.selection.parallelStream().forEach(c -> c.solveGains(s, frames));
     }
 
-    public void flagGains(String name, double min, double max) {
-        Signal s = signals.get(name);
-        if(s == null) throw new IllegalStateException("No signal for name '" + name + "'");
+    public void flagGains(String signalName, double min, double max) {
+        Signal s = signals.get(signalName);
+        if(s == null) throw new IllegalStateException("No signal for name '" + signalName + "'");
         s.selection.parallelStream().forEach(c -> c.flagGain(s, min, max));
     }
 
-    public void calcNonlinearity(String name) {
-        Signal s = signals.get(name);
-        if(s == null) throw new IllegalStateException("No signal for name '" + name + "'");
+    public void calcNonlinearity(String signalName) {
+        Signal s = signals.get(signalName);
+        if(s == null) throw new IllegalStateException("No signal for name '" + signalName + "'");
         s.selection.parallelStream().forEach(c -> c.solveNonlinearity(s, frames));
     }
 
