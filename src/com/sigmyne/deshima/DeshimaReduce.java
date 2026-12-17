@@ -33,7 +33,7 @@ public class DeshimaReduce {
         out.println("Options:");
         out.println("   -faint              For faint sources (loss of DC continuum).");
         out.println("   -rounds=<n>         Iterate <n> times (default: " + rounds + ").");
-        out.println("   -nods=<n>           Subdivide data into chunks of <n> nod cycles (default: " + nodCycles + ").");
+        out.println("   -nods=<n>           Split data into chunks of <n> nod cycles (default: " + nodCycles + ").");
         out.println("   -cushion            Flag an extra frame before/after chopper transitions.");
         out.println("   -despike=<S/N>      Despike residuals above given S/N (default: " + spikeLevel + ").");
         out.println("   -nonlinear          Solve for non-linear atmospheric response.");
@@ -95,39 +95,39 @@ public class DeshimaReduce {
             if(isBright) solveSource(source);
 
             for(DeshimaData data : scans) {
-                data.chopResponse();
+                data.calcChopResponse();
 
                 // Solve for the atsmosheric fluctuations, and gains
                 // (optionally also for the nonlinear reaponse, if needed).
                 data.decorrelate("sky", data.channels);
-                data.solveGains("sky");
+                data.calcGains("sky");
 
                 // data.flagGains("sky", 0.1, 2.0);
-                if(nonlinear) data.nonlinearity("sky");
+                if(nonlinear) data.calcNonlinearity("sky");
 
                 // For the first half of iterations solve for the spillover signal only,
                 // assuming the precalculated gains. Then in the second half, keep the signal
                 // fixed and solve got the actual gains. Feeding back gain solutions to the
                 // signal model will make it degenerate with the 'sky' signal/gains...
                 if(i < rounds / 2) data.decorrelate("spillover", data.channels);
-                else data.solveGains("spillover");
+                else data.calcGains("spillover");
 
                 // Changes to the chop response due to sky opacity variations.
-                data.response(data.getChoppedSkySignal());
+                data.calcResponseTo(data.getChoppedSkySignal());
 
                 // ADR-temeprature related signals.
-                if(adr) data.response(data.getADRSignal());
+                if(adr) data.calcResponseTo(data.getADRSignal());
 
                 // Remove detector 1/f drifts, over the specified number of chop cycles.
                 data.levelChops(1);
 
                 // The imprint of the chopper in the detector timestreams over a fill wheel rotation (2 chop cycles)
-                data.chopWaveform();
+                data.extractChopWaveform();
 
-                data.channelWeights();
+                data.calcChannelWeights();
                 System.out.print(" " + Util.f3.format(1000.0 * data.net));
 
-                data.frameWeights();
+                data.calcFrameWeights();
                 data.flagFrameWeightsBelow(0.2);
 
                 data.despike(spikeLevel);
@@ -157,7 +157,7 @@ public class DeshimaReduce {
             data.writeChopWaveform(outPath);
 
             if(probeChannel > 0) {
-                DeshimaData.Channel c = data.channels.get(probeChannel);
+                DeshimaChannel c = data.channels.get(probeChannel);
 
                 // data.flagNod(-1);
                 // data.flagOnSouce(false);
@@ -187,7 +187,7 @@ public class DeshimaReduce {
         // data.flagChannels(321.0, 331.0);
         // data.flagChannels(366.0, 393.0);
 
-        for(DeshimaData.Channel c : data.channels) source.addBin(c);
+        for(DeshimaChannel c : data.channels) source.addBin(c);
 
         if(nodCycles == 0) addScan(data);
         else for(DeshimaData part : data.splitNods(nodCycles)) addScan(part);
@@ -195,9 +195,9 @@ public class DeshimaReduce {
 
     private static void solveSource(SourceSpectrum source) {
         source.reset();
-        for(DeshimaData data : scans) data.addSource(source);
+        for(DeshimaData data : scans) data.accumulateSource(source);
         source.norm();
-        for(DeshimaData data : scans) data.syncSource(source);
+        for(DeshimaData data : scans) data.extractSource(source);
         source.addBase();
     }
 }

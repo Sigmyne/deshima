@@ -50,7 +50,7 @@ class SourceSpectrum {
         }
     }
 
-    public void addBin(DeshimaData.Channel channel) { addBin(channel.frequency, 1.0); }
+    public void addBin(DeshimaChannel channel) { addBin(channel.frequency, 1.0); }
 
     public void reset() { for(Bin c : bins) c.reset(); }
 

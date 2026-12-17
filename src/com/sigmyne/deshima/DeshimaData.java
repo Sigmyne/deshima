@@ -15,7 +15,6 @@ import java.util.Calendar;
 import java.util.Collection;
 import java.util.GregorianCalendar;
 import java.util.Hashtable;
-import java.util.List;
 import java.util.StringTokenizer;
 import java.util.stream.IntStream;
 
@@ -39,10 +38,10 @@ import nom.tam.fits.header.Standard;
  */
 public class DeshimaData implements Cloneable {
     /** Description if the detector channels for which timestreams are provided */
-    ArrayList<Channel> channels = new ArrayList<>();
+    ArrayList<DeshimaChannel> channels = new ArrayList<>();
 
     /** The list of frames, each which contain the samples for all channels at a given time */
-    ArrayList<Frame> frames = new ArrayList<>();
+    ArrayList<DeshimaFrame> frames = new ArrayList<>();
 
     /** Modeled signals */
     Hashtable<String, Signal> signals = new Hashtable<>();
@@ -78,7 +77,7 @@ public class DeshimaData implements Cloneable {
         int lastChop = 0;
         int chopCount = 0;
 
-        for(Frame f : frames) if(f.isValid) {
+        for(DeshimaFrame f : frames) if(f.isValid) {
             if(f.nod != lastNod) {
                 if(f.nod == 1) nalpha++;
                 else if(f.nod == -1) nbeta++;
@@ -133,7 +132,7 @@ public class DeshimaData implements Cloneable {
             int nc = 0;
 
             while(tokens.hasMoreTokens()) {
-                Channel c = new Channel();
+                DeshimaChannel c = new DeshimaChannel();
                 c.frequency = Double.parseDouble(tokens.nextToken());
                 c.idx = nc++;
                 channels.add(c);
@@ -146,7 +145,7 @@ public class DeshimaData implements Cloneable {
             int empties = 0;
 
             while((line = in.readLine()) != null) {
-                Frame f = new Frame();
+                DeshimaFrame f = new DeshimaFrame();
                 try {
                     f.read(line, channels);
 
@@ -155,13 +154,13 @@ public class DeshimaData implements Cloneable {
                         t0 = f.time;
                     }
                     else while(f.time > t0 + (frames.size() + 1.5) * samplingInterval) {
-                        Frame blank = new Frame();
+                        DeshimaFrame blank = new DeshimaFrame();
                         blank.time = t0 + frames.size() * samplingInterval;
                         blank.isValid = false;
                         blank.data = new float[channels.size()];
                         blank.weight = 0.0;
                         blank.dataFlag = new byte[channels.size()];
-                        Arrays.fill(blank.dataFlag, FLAG_AWOL);
+                        Arrays.fill(blank.dataFlag, DeshimaFrame.FLAG_AWOL);
                         frames.add(blank);
                         empties++;
                     }
@@ -200,7 +199,7 @@ public class DeshimaData implements Cloneable {
         BinaryTable tab = hdu.getData();
 
         for(int i = 0; i < hdu.getNRows(); i++) {
-            Channel c = new Channel();
+            DeshimaChannel c = new DeshimaChannel();
             c.idx = i;
             c.frequency = tab.getDouble(i, freqCol);
             c.flags = (int) tab.getLong(i, flagCol);
@@ -242,7 +241,7 @@ public class DeshimaData implements Cloneable {
         frames.clear();
 
         for(int i = 0; i < hdu.getNRows(); i++) {
-            Frame f = new Frame();
+            DeshimaFrame f = new DeshimaFrame();
 
             f.time = tab.getDouble(i, timeCol);
             f.mjd = tab.getDouble(i, mjdCol);
@@ -251,7 +250,7 @@ public class DeshimaData implements Cloneable {
 
             int flag = (int) tab.getLong(i, flagCol);
             f.isValid = (flag == 0);
-            if(!f.isValid) Arrays.fill(f.dataFlag, FLAG_AWOL);
+            if(!f.isValid) Arrays.fill(f.dataFlag, DeshimaFrame.FLAG_AWOL);
 
             f.horizontal = new HorizontalCoordinates(tab.getDouble(i, azCol) * Unit.deg, tab.getDouble(i, elCol) * Unit.deg);
             f.apexPWV = (float) tab.getDouble(i, apwvCol);
@@ -313,7 +312,7 @@ public class DeshimaData implements Cloneable {
         empty.channels = new ArrayList<>();
         empty.frames = new ArrayList<>();
         empty.signals = new Hashtable<>();
-        for(Channel c : channels) empty.channels.add(c.clone());
+        for(DeshimaChannel c : channels) empty.channels.add(c.clone());
         return empty;
     }
 
@@ -332,7 +331,7 @@ public class DeshimaData implements Cloneable {
         double startTime = 0.0;
         int n = 0, firstNod = 0, lastNod = 0;
 
-        for(Frame f : frames) {
+        for(DeshimaFrame f : frames) {
             if(f.nod != 0) {
                 if(firstNod == 0) {
                     firstNod = f.nod;
@@ -387,7 +386,7 @@ public class DeshimaData implements Cloneable {
         Signal s = new Signal("spillover", channels);
         double ave = 0.0;
 
-        for(Channel c : channels) {
+        for(DeshimaChannel c : channels) {
             double fr = c.frequency / 300.0;
             double bp1 = bandpass.valueAt(c.frequency); // filter response at fundamental
             double bp2 = bandpass.valueAt(2.0 * c.frequency); // filter response at first harmonic
@@ -400,27 +399,27 @@ public class DeshimaData implements Cloneable {
         }
 
         ave /= channels.size();
-        for(Channel c : channels) s.gain[c.idx] -= ave;
+        for(DeshimaChannel c : channels) s.gain[c.idx] -= ave;
     }
 
-    public void writeChannelStream(Channel c, String filename) throws IOException {
+    public void writeChannelStream(DeshimaChannel c, String filename) throws IOException {
         try(PrintWriter out = new PrintWriter(new FileOutputStream(filename))) {
-            for(Frame f : frames) {
+            for(DeshimaFrame f : frames) {
                 out.println(Util.f5.format(f.time) + "\t" + (f.isValid && f.dataFlag[c.idx] == 0 ? Util.f5.format(f.data[c.idx]) : Float.NaN));
             }
         }
     }
 
-    public float[] timestream(Channel c) {
+    public float[] timestream(DeshimaChannel c) {
         float[] series = new float[frames.size()];
         for(int t = 0; t < series.length; t++) {
-            Frame f = frames.get(t);
+            DeshimaFrame f = frames.get(t);
             if(f.isValid && f.dataFlag[c.idx] == 0) series[t] = f.data[c.idx];
         }
         return series;
     }
 
-    public Signal getSignal(String name, ArrayList<Channel> selection) {
+    public Signal getSignal(String name, ArrayList<DeshimaChannel> selection) {
         Signal s = signals.get(name);
         if(s != null) return s;
 
@@ -438,7 +437,7 @@ public class DeshimaData implements Cloneable {
         s = new Signal(name, channels);
         int cycle = 0;
 
-        for(Frame f : frames) {
+        for(DeshimaFrame f : frames) {
             if(f.chopCycleStart > 0) cycle = f.chopCycleStart;
             if(f.isValid && f.nod != 0 && (cycle & 1) == mod2) s.value[f.idx] = f.chop;
         }
@@ -453,7 +452,7 @@ public class DeshimaData implements Cloneable {
         Signal sky = signals.get("sky");
 
         s = new Signal("chopped-sky", channels);
-        for(Frame f : frames) if(f.isValid) s.value[f.idx] = f.chop * sky.value[f.idx];
+        for(DeshimaFrame f : frames) if(f.isValid) s.value[f.idx] = f.chop * sky.value[f.idx];
         signals.put(s.name, s);
         return s;
     }
@@ -466,26 +465,26 @@ public class DeshimaData implements Cloneable {
         s = new Signal(name, channels);
         double ave = 0.0;
 
-        for(Frame f : frames) {
+        for(DeshimaFrame f : frames) {
             s.value[f.idx] = f.Tadr;
             ave += s.value[f.idx];
         }
 
         ave /= frames.size();
-        for(Frame f : frames) s.value[f.idx] -= ave;
+        for(DeshimaFrame f : frames) s.value[f.idx] -= ave;
 
         signals.put(s.name, s);
         return s;
     }
 
-    public Channel[] getSortedChannels() {
-        Channel[] sorted = new Channel[channels.size()];
+    public DeshimaChannel[] getSortedChannels() {
+        DeshimaChannel[] sorted = new DeshimaChannel[channels.size()];
         channels.toArray(sorted);
         Arrays.sort(sorted);
         return sorted;
     }
 
-    public void writeFFT(Channel c, int windowSize, String filename) throws IOException {
+    public void writeFFT(DeshimaChannel c, int windowSize, String filename) throws IOException {
         FloatFFT fft = new FloatFFT();
         double[] P = fft.averagePower(timestream(c), windowSize);
 
@@ -503,7 +502,7 @@ public class DeshimaData implements Cloneable {
             Signal sky = signals.get("sky");
             Signal chop = signals.get("chop-0");
 
-            for(Channel c : getSortedChannels()) out.println(c.idx + "\t" + Util.f5.format(c.frequency) + "\t" + Util.f5.format(sky.gain[c.idx]) + " \t"
+            for(DeshimaChannel c : getSortedChannels()) out.println(c.idx + "\t" + Util.f5.format(c.frequency) + "\t" + Util.f5.format(sky.gain[c.idx]) + " \t"
                     + Util.f5.format(sky.nonlinear[c.idx]) + "\t" + Util.e5.format(chop == null ? 0.0 : chop.gain[c.idx]) + "\t" + Util.e5.format(c.weight));
 
             System.err.println("Written " + filename);
@@ -522,7 +521,7 @@ public class DeshimaData implements Cloneable {
 
             for(int i = 0; i < n; i++) {
                 out.print(i + "\t");
-                for(Channel c : channels) out.print(Util.e5.format(c.chopWaveform[i]) + "\t");
+                for(DeshimaChannel c : channels) out.print(Util.e5.format(c.chopWaveform[i]) + "\t");
                 out.println();
             }
 
@@ -530,33 +529,20 @@ public class DeshimaData implements Cloneable {
         }
     }
 
-    ArrayList<Channel> getChannelsByFrequency(double fromf, double tof) {
-        ArrayList<Channel> selection = new ArrayList<>();
-        for(Channel c : channels) if(c.frequency >= fromf && c.frequency < tof) selection.add(c);
+    public ArrayList<DeshimaChannel> getChannelsByFrequency(double fromf, double tof) {
+        ArrayList<DeshimaChannel> selection = new ArrayList<>();
+        for(DeshimaChannel c : channels) if(c.frequency >= fromf && c.frequency < tof) selection.add(c);
         return selection;
     }
 
-    ArrayList<Channel> getTransparentChannels() {
-        // 321-332, 371-400
-        ArrayList<Channel> transparent = getChannelsByFrequency(0.0, 321.0);
-        transparent.addAll(getChannelsByFrequency(332.0, 371.0));
-        return transparent;
-    }
+    public void flagChannels(Collection<DeshimaChannel> channels) { channels.forEach(c -> c.isValid = false); }
 
-    void flagChannels(Collection<Channel> channels) { channels.forEach(c -> c.isValid = false); }
-
-    void flagChannels(double fromf, double tof) { flagChannels(getChannelsByFrequency(fromf, tof)); }
-
-    void flagNod(int state) { for(Frame f : frames) if(f.nod != state) for(int c = channels.size(); --c >= 0;) f.dataFlag[c] |= FLAG_USER; }
-
-    void flagChop(int state) { for(Frame f : frames) if(f.chop != state) for(int c = channels.size(); --c >= 0;) f.dataFlag[c] |= FLAG_USER; }
-
-    void clearFlags(byte flag) { for(Frame f : frames) for(int c = channels.size(); --c >= 0;) f.dataFlag[c] &= ~flag; }
+    public void flagChannels(double fromf, double tof) { flagChannels(getChannelsByFrequency(fromf, tof)); }
 
     public void flagChopperTransitions() {
         int chop = frames.get(0).chop;
         for(int t = 1; t < frames.size(); t++) {
-            Frame f = frames.get(t);
+            DeshimaFrame f = frames.get(t);
 
             if(f.chop != chop) {
                 frames.get(t - 1).isValid = false;
@@ -572,36 +558,36 @@ public class DeshimaData implements Cloneable {
 
     }
 
-    void level() { channels.parallelStream().forEach(c -> c.level(frames)); }
+    public void level() { channels.parallelStream().forEach(c -> c.level(frames)); }
 
-    void notchFilter(int windowSize) { channels.parallelStream().forEach(c -> c.notchFilter(frames, windowSize)); }
+    public void notchFilter(int windowSize) { channels.parallelStream().forEach(c -> c.notchFilter(frames, windowSize)); }
 
-    void levelChops(int cycles) { channels.parallelStream().forEach(c -> c.levelChops(frames, cycles)); }
+    public void levelChops(int cycles) { channels.parallelStream().forEach(c -> c.levelChops(frames, cycles)); }
 
-    void decorrelate(String name, ArrayList<Channel> selection) {
+    public void decorrelate(String name, ArrayList<DeshimaChannel> selection) {
         final Signal s = getSignal(name, selection);
         frames.parallelStream().forEach(f -> f.decorrelate(s));
     }
 
-    void solveGains(String name) {
+    public void calcGains(String name) {
         Signal s = signals.get(name);
         if(s == null) throw new IllegalStateException("No signal for name '" + name + "'");
         s.selection.parallelStream().forEach(c -> c.solveGains(s, frames));
     }
 
-    void flagGains(String name, double min, double max) {
+    public void flagGains(String name, double min, double max) {
         Signal s = signals.get(name);
         if(s == null) throw new IllegalStateException("No signal for name '" + name + "'");
         s.selection.parallelStream().forEach(c -> c.flagGain(s, min, max));
     }
 
-    void nonlinearity(String name) {
+    public void calcNonlinearity(String name) {
         Signal s = signals.get(name);
         if(s == null) throw new IllegalStateException("No signal for name '" + name + "'");
         s.selection.parallelStream().forEach(c -> c.solveNonlinearity(s, frames));
     }
 
-    void chopResponse() {
+    public void calcChopResponse() {
         // Solve for each side of the chopper wheel separately
         final Signal chop0 = getChopSignal(0);
         final Signal chop1 = getChopSignal(1);
@@ -609,31 +595,31 @@ public class DeshimaData implements Cloneable {
         channels.parallelStream().forEach(c -> c.solveGains(chop1, frames));
     }
 
-    void response(final Signal signal) { channels.parallelStream().forEach(c -> c.solveGains(signal, frames)); }
+    public void calcResponseTo(final Signal signal) { channels.parallelStream().forEach(c -> c.solveGains(signal, frames)); }
 
-    void chopWaveform() {
+    public void extractChopWaveform() {
         int samples = (int) Math.ceil(waveCycles / (samplingInterval * CHOPPER_FREQUENCY));
         channels.parallelStream().forEach(c -> c.chopWaveform(frames, waveCycles, samples));
     }
 
-    void addSource(SourceSpectrum source) {
+    public void accumulateSource(SourceSpectrum source) {
         final Signal sky = signals.get("sky");
         channels.parallelStream().forEach(c -> c.accumulateSource(frames, sky, source, samplingInterval));
     }
 
-    void syncSource(SourceSpectrum source) {
+    public void extractSource(SourceSpectrum source) {
         final Signal sky = signals.get("sky");
         channels.parallelStream().forEach(c -> c.syncSource(frames, sky, source, samplingInterval));
     }
 
-    void channelWeights() {
+    public void calcChannelWeights() {
         final Collection<Signal> sigs = signals.values();
         channels.parallelStream().forEach(c -> c.calcWeight(frames, sigs));
 
         double sumw = 0.0;
         int n = 0;
 
-        for(Channel c : channels) if(c.isValid) {
+        for(DeshimaChannel c : channels) if(c.isValid) {
             sumw += c.weight;
             n++;
         }
@@ -641,25 +627,25 @@ public class DeshimaData implements Cloneable {
         net = Math.sqrt(n / sumw * samplingInterval);
     }
 
-    void frameWeights() {
+    public void calcFrameWeights() {
         final Collection<Signal> sigs = signals.values();
         frames.parallelStream().forEach(f -> f.calcWeight(channels, sigs));
     }
 
-    void flagFrameWeightsBelow(double min) {
+    public void flagFrameWeightsBelow(double min) {
         frames.parallelStream().forEach(f -> {
             if(f.weight < min) f.weight = 0.0F;
         });
     }
 
-    void despike(double level) { frames.parallelStream().forEach(f -> f.despike(channels, level)); }
+    public void despike(double level) { frames.parallelStream().forEach(f -> f.despike(channels, level)); }
 
-    Frame getFirstValid() {
+    public DeshimaFrame getFirstValid() {
         for(int i = 0; i < frames.size(); i++) if(frames.get(i).isValid) return frames.get(i);
         return null;
     }
 
-    Frame getLastValid() {
+    public DeshimaFrame getLastValid() {
         for(int i = frames.size(); --i >= 0;) if(frames.get(i).isValid) return frames.get(i);
         return null;
     }
@@ -679,8 +665,8 @@ public class DeshimaData implements Cloneable {
         DecimalFormat d2 = new DecimalFormat("00");
         DecimalFormat d3 = new DecimalFormat("000");
 
-        Frame first = getFirstValid();
-        Frame last = getLastValid();
+        DeshimaFrame first = getFirstValid();
+        DeshimaFrame last = getLastValid();
 
         double az = 0.5 * (first.horizontal.azimuth() + last.horizontal.azimuth()) / Unit.deg;
         double el = 0.5 * (first.horizontal.elevation() + last.horizontal.elevation()) / Unit.deg;
@@ -691,7 +677,7 @@ public class DeshimaData implements Cloneable {
 
         double minutes = (frames.size() * samplingInterval) / 60.0;
         int valids = 0;
-        for(Frame f : frames) if(f.isValid && f.weight > 0.0) valids++;
+        for(DeshimaFrame f : frames) if(f.isValid && f.weight > 0.0) valids++;
 
         double validFrac = (double) valids / frames.size();
 
@@ -709,472 +695,6 @@ public class DeshimaData implements Cloneable {
     }
 
     /**
-     * A DESHIMA detector channel, and its properties.
-     * 
-     * @author Attila Kovacs
-     *
-     */
-    static class Channel implements Cloneable, Comparable<Channel> {
-        boolean isValid = true;
-        double frequency;
-        double weight = 1.0;
-        double level = 0.0;
-        int nDrifts = 0;
-        double[] chopWaveform;
-        int idx;
-        int chipSide;
-        int flags;
-
-        /** KID response coefficient */
-        float p0;
-
-        /** [K] KID response T0 temeprarure offset parameter from room temperature (289 K) */
-        float T0;
-
-        /** Forward efficiency */
-        float eta_f;
-
-        /** Sky emissivity in the [0:1] range. */
-        float eps; // TODO calculate from APEX PWV and atm model
-
-        float Q;
-        float lineCoupling = 1.0F;
-
-        @Override
-        public Channel clone() {
-            try {
-                return (Channel) super.clone();
-            }
-            catch(CloneNotSupportedException e) {
-                return null;
-            }
-        }
-
-        @Override
-        public int compareTo(Channel c) {
-            if(this == c) return 0;
-            if(frequency == c.frequency) return 0;
-            return frequency < c.frequency ? -1 : 1;
-        }
-
-        void flagGain(Signal s, double min, double max) { if(s.gain[idx] < min || s.gain[idx] > max) isValid = false; }
-
-        void level(List<Frame> frames) {
-            double sum = 0.0;
-            double sumw = 0.0;
-
-            for(Frame frame : frames) if(frame.isValid && frame.dataFlag[idx] == 0) {
-                sum += frame.weight * frame.data[idx];
-                sumw += frame.weight;
-            }
-
-            if(sumw > 0.0) {
-                double dLevel = sum / sumw;
-                level += dLevel;
-                for(Frame f : frames) f.data[idx] -= dLevel;
-            }
-        }
-
-        private void levelChop(List<Frame> frames, int from, int to) {
-            double sumA = 0.0, sumB = 0.0, sumwA = 0.0, sumwB = 0.0;
-
-            // Calculate the mean level for A and B separately
-            for(int t = from; t < to; t++) {
-                Frame frame = frames.get(t);
-                if(frame.isValid && frame.dataFlag[idx] == 0) {
-                    if(frame.chop > 0) {
-                        sumA += frame.weight * frame.data[idx];
-                        sumwA += frame.weight;
-                    }
-                    else if(frame.chop < 0) {
-                        sumB += frame.weight * frame.data[idx];
-                        sumwB += frame.weight;
-                    }
-                }
-            }
-
-            if(sumwA > 0.0 && sumwB > 0.0) {
-                // Level to the mean between <A> a </B>
-                double drift = 0.5 * (sumA / sumwA + sumB / sumwB);
-                for(int t = from; t < to; t++) frames.get(t).data[idx] -= drift;
-            }
-            else {
-                for(int t = from; t < to; t++) frames.get(t).isValid = false;
-            }
-        }
-
-        void levelChops(List<Frame> frames, int cycles) {
-            nDrifts = 0;
-            int from = 0;
-
-            for(; from < frames.size(); from++) {
-                Frame frame = frames.get(from);
-                if(frame.chopCycleStart >= 0) break;
-                frame.isValid = false;
-            }
-
-            while(from < frames.size()) {
-                // Find end of chop cycle
-                int to;
-                for(to = from + 1; to < frames.size(); to++) {
-                    Frame frame = frames.get(to);
-                    if(frame.chopCycleStart >= 0 && frame.chopCycleStart % cycles == 0) break;
-                }
-
-                levelChop(frames, from, to);
-                from = to;
-                nDrifts++;
-            }
-        }
-
-        void chopWaveform(List<Frame> frames, int cycles, int samples) {
-            if(chopWaveform == null || samples != chopWaveform.length) chopWaveform = new double[samples];
-
-            double[] dw = new double[samples], sumw = new double[samples];
-
-            int lastChop = -1;
-
-            for(int t = 0; t < frames.size(); t++) {
-                Frame frame = frames.get(t);
-                if(frame.chopCycleStart > 0 && frame.chopCycleStart % cycles == 0) lastChop = t;
-                if(lastChop < 0) continue;
-
-                int i = t - lastChop;
-                if(frame.isValid && frame.dataFlag[idx] == 0 && i < samples) {
-                    dw[i] += frame.weight * frame.data[idx];
-                    sumw[i] += frame.weight;
-                }
-            }
-
-            for(int i = 0; i < samples; i++) if(sumw[i] > 0.0) {
-                dw[i] /= sumw[i];
-                chopWaveform[i] += dw[i];
-            }
-
-            lastChop = -1;
-            for(int t = 0; t < frames.size(); t++) {
-                Frame frame = frames.get(t);
-                if(frame.chopCycleStart > 0 && frame.chopCycleStart % cycles == 0) lastChop = t;
-                if(lastChop < 0) continue;
-
-                int i = t - lastChop;
-                if(i < samples) frames.get(t).data[idx] -= dw[i];
-            }
-        }
-
-        void solveGains(Signal signal, List<Frame> frames) {
-            if(signal == null) return;
-
-            double sum = 0.0, sumw = 0.0;
-
-            for(Frame frame : frames) if(frame.isValid && frame.dataFlag[idx] == 0) {
-                double C = signal.value[frame.idx];
-                double wC = frame.weight * C;
-                sum += wC * frame.data[idx];
-                sumw += wC * C;
-            }
-
-            if(sumw <= 0.0) return;
-
-            double dG = sum / sumw;
-
-            for(Frame frame : frames) {
-                frame.data[idx] -= dG * signal.value[frame.idx];
-
-                // FIXME accumulate over all frames in thread-safe way
-                // signal.frameDep[frame.idx] = (float) (frame.weight * C * C / sumw);
-            }
-
-            signal.gain[idx] += (float) dG;
-            signal.solvedGains[idx] = true;
-        }
-
-        void solveNonlinearity(Signal signal, List<Frame> frames) {
-            if(signal == null) return;
-
-            double sum = 0.0, sumw = 0.0;
-
-            for(Frame frame : frames) if(frame.isValid && frame.dataFlag[idx] == 0) {
-                double C = signal.value[frame.idx];
-                double C2 = C * C;
-                double wC2 = frame.weight * C2;
-                sum += wC2 * frame.data[idx];
-                sumw += wC2 * C2;
-            }
-
-            if(sumw <= 0.0) return;
-
-            double dNL = sum / sumw;
-
-            for(Frame frame : frames) {
-                double C = signal.value[frame.idx];
-                frame.data[idx] -= dNL * C * C;
-                // FIXME accumulate over all frames in thread-safe way
-                // signal.nlFrameDep[frame.idx] = (float) (frame.weight / sumw);
-            }
-
-            signal.nonlinear[idx] += (float) dNL;
-            signal.solvedNL[idx] = true;
-        }
-
-        void notchFilter(List<Frame> frames, int windowSize) {
-            double omega0 = 2.0 * Math.PI * (8.15 / 4.0);
-
-            for(int from = 0; from < frames.size(); from += windowSize) {
-                int to = Math.min(from + windowSize, frames.size());
-                double sumw = 0.0;
-
-                double[] A = new double[4], B = new double[4];
-
-                for(int t = from; t < to; t++) {
-                    Frame frame = frames.get(t);
-                    if(frame.isValid && frame.dataFlag[idx] == 0) {
-                        double x = frame.data[idx];
-                        double phi0 = omega0 * frame.time;
-                        for(int k = 0; k < A.length; k++) {
-                            A[k] += frame.weight * x * Math.sin((k + 1) * phi0);
-                            B[k] += frame.weight * x * Math.cos((k + 1) * phi0);
-                            sumw += frame.weight;
-                        }
-                    }
-                }
-                if(sumw > 0) {
-                    for(int k = 0; k < A.length; k++) {
-                        A[k] *= 2.0 / sumw;
-                        B[k] *= 2.0 / sumw;
-                    }
-
-                    for(int t = from; t < to; t++) {
-                        Frame frame = frames.get(t);
-                        double phi0 = omega0 * frame.time;
-
-                        for(int k = 0; k < A.length; k++) {
-                            frame.data[idx] -= A[k] * Math.sin((k + 1) * phi0);
-                            frame.data[idx] -= B[k] * Math.cos((k + 1) * phi0);
-                        }
-                    }
-                }
-            }
-        }
-
-        void calcWeight(List<Frame> frames, Collection<Signal> signals) {
-            double sum = 0.0, sumfw = 0.0;
-            for(Frame frame : frames) if(frame.isValid && frame.dataFlag[idx] == 0) {
-                sum += frame.weight * frame.data[idx] * frame.data[idx];
-                sumfw += frame.weight;
-            }
-
-            sumfw -= nDrifts;
-            for(Signal s : signals) sumfw -= s.channelDep[idx];
-
-            if(chopWaveform != null) for(int i = 0; i < chopWaveform.length; i++) if(chopWaveform[i] != 0.0) sumfw -= 1.0;
-
-            weight = sumfw > 0.0 ? sumfw / sum : 0.0;
-        }
-
-        private double sourceGain(Frame f, Signal sky) {
-            // deviation from median on the chop waveform is +/- half the source flux
-            // atmospheric transparency is (1 - eps)
-            double g = 0.5 * (1.0 - eps);
-
-            // Modulate with chop / nod
-            if(f.chop < 0) g = -g;
-            if(f.nod < 0) g = -g;
-
-            if(sky == null) return g;
-
-            // sky signal gives differential transparency variation around the mean.
-            return g * (1.0 - sky.gain[idx] * sky.value[f.idx] / f.Tamb);
-        }
-
-        private void accumulateSource(List<Frame> frames, Signal sky, SourceSpectrum s, double samplingInterval) {
-            if(!isValid) return;
-
-            SourceSpectrum.Bin bin = s.getBin(frequency);
-
-            for(Frame frame : frames) if(frame.isValid && frame.dataFlag[idx] == 0) {
-                double g = sourceGain(frame, sky);
-                double wg = weight * frame.weight * g;
-                bin.flux += wg * frame.data[idx];
-                bin.weight += wg * g;
-                bin.time += samplingInterval;
-            }
-        }
-
-        private void syncSource(List<Frame> frames, Signal sky, SourceSpectrum s, double samplingInterval) {
-            if(!isValid) return;
-
-            SourceSpectrum.Bin bin = s.getBin(frequency);
-
-            for(Frame frame : frames) frame.data[idx] -= sourceGain(frame, sky) * bin.flux;
-        }
-    }
-
-    /**
-     * A frame holds the set of set of samples from the detector readout data at a single time / instant.
-     * 
-     * @author Attila Kovacs
-     */
-    static class Frame {
-        /** 0-based index in time series */
-        int idx;
-
-        /** [s] Timestamp (absolute or relative) */
-        double time;
-
-        /** [day] Modified Julian Date (TT-based) */
-        double mjd;
-
-        /** Whether the frame contains valid and usable data. Frames that are not 'valid' should not be used. */
-        boolean isValid = true;
-
-        /** +1 or -1, indicating the chop direction, or else 0 if not chopping / nodding */
-        int chop = 0;
-
-        /** +1 or -1, indicating the nod direction, or else 0 if not chopping / nodding */
-        int nod = 0;
-
-        /** Azimuth / elevation */
-        HorizontalCoordinates horizontal;
-
-        /** [mm] Precipitable Water Vapor from the APEX radiometer */
-        float apexPWV;
-
-        /** [mm] Inferred Precipitable Water Vapor level */
-        float pwv;
-
-        /** [K] Ambient temperature */
-        float Tamb = 280.0F;
-
-        /** [K] Cabin temperature */
-        float Tcabin = 290.0F;
-
-        /** [K] ADR temperature */
-        float Tadr;
-
-        /** [Pa] atmospheric pressure */
-        float pressure;
-
-        /** [1] Humidity fraction */
-        float humidity;
-
-        /**
-         * Marker for the starting frame of a chop cycle. It is 0 if the frame is not at the start of the chop cycle, otherwise it carries the serial number of
-         * the chop cycle from the beginning of the data file.
-         */
-        int chopCycleStart = -1;
-
-        /** channel data, ordered by <code>Channel.idx</code> */
-        float[] data;
-
-        /** Data flags, ordered by <code>Channel.idx</code>. Generally only data with flag = 0, should be used */
-        byte[] dataFlag;
-
-        /** Relative weight, usually derived via 1/&chi;<sub>r</sub><sup>2</sup>. */
-        double weight = 1.0;
-
-        /** Number of spikes removed by the de-spiking step */
-        int spikes;
-
-        void read(String line, List<Channel> channels) throws IllegalStateException {
-            StringTokenizer tokens = new StringTokenizer(line, " \t\r,");
-
-            if(!tokens.hasMoreTokens()) throw new IllegalStateException("empty line");
-
-            time = Double.parseDouble(tokens.nextToken());
-
-            if(!tokens.hasMoreTokens()) throw new IllegalStateException("invalid time");
-            String state = tokens.nextToken();
-            if(state.equalsIgnoreCase("alpha")) nod = 1;
-            else if(state.equalsIgnoreCase("beta")) nod = -1;
-            else isValid = false;
-
-            if(!tokens.hasMoreTokens()) throw new IllegalStateException("no phase column");
-            String phase = tokens.nextToken();
-            if(phase.equalsIgnoreCase("A")) chop = 1;
-            else if(phase.equalsIgnoreCase("B")) chop = -1;
-            else isValid = false;
-
-            data = new float[channels.size()];
-            dataFlag = new byte[channels.size()];
-
-            for(int c = 0; c < channels.size(); c++) {
-                if(tokens.hasMoreTokens()) data[c] = Float.parseFloat(tokens.nextToken());
-                else dataFlag[c] |= FLAG_AWOL;
-
-                if(Double.isNaN(data[c])) {
-                    data[c] = 0.0F;
-                    dataFlag[c] |= FLAG_AWOL;
-                }
-            }
-
-            if(!isValid) weight = 0.0;
-        }
-
-        void decorrelate(Signal signal) { decorrelate(signal, null); }
-
-        void decorrelate(Signal signal, List<Channel> removeFromChannels) {
-            if(!isValid) return;
-
-            double sum = 0.0, sumw = 0.0;
-
-            for(Channel channel : signal.selection) if(channel.isValid && dataFlag[channel.idx] == 0) {
-                double G = signal.gain[channel.idx];
-                double wG = channel.weight * G;
-                sum += wG * data[channel.idx];
-                sumw += wG * G;
-            }
-
-            if(sumw <= 0.0) return;
-
-            double dC = sum / sumw;
-
-            if(removeFromChannels == null) removeFromChannels = signal.selection;
-            for(Channel channel : removeFromChannels) {
-                data[channel.idx] -= signal.gain[channel.idx] * dC + signal.nonlinear[channel.idx] * (2.0 * signal.value[idx] + dC) * dC;
-                // FIXME accumulate over all frames in thread safe way...
-                // signal.channelDep[channel.idx] = (float) (channel.weight / sumw);
-            }
-
-            signal.solvedSignal[idx] = true;
-            signal.value[idx] += (float) dC;
-            signal.weight[idx] = (float) sumw;
-        }
-
-        void calcWeight(List<Channel> channels, Collection<Signal> signals) {
-            if(!isValid) weight = 0.0;
-            else {
-                double chi2 = 0.0;
-                int n = 0;
-                for(Channel channel : channels) if(channel.isValid && dataFlag[channel.idx] == 0) {
-                    chi2 += channel.weight * data[channel.idx] * data[channel.idx];
-                    n++;
-                }
-
-                for(Signal signal : signals) n -= signal.frameDep[idx] + signal.nlFrameDep[idx];
-
-                weight = n > 1 ? (n - 1) / chi2 : 0.0;
-                if(weight > 1.0) weight = 1.0;
-            }
-        }
-
-        void despike(List<Channel> channels, double level) {
-            if(!isValid) return;
-
-            double L2 = level * level;
-            spikes = 0;
-
-            for(Channel channel : channels) {
-                dataFlag[channel.idx] &= ~FLAG_SPIKE;
-                if(dataFlag[channel.idx] == 0 && (data[channel.idx] * data[channel.idx] * weight * channel.weight) > L2) {
-                    dataFlag[channel.idx] |= FLAG_SPIKE;
-                    spikes++;
-                }
-            }
-        }
-    }
-
-    /**
      * <p>
      * A time variant signal with sampling that matches the data. It may be a signal derived from the data, or one provided from other sources (such as
      * thermometry or telemetry). Signals with known (or assumed) detector reponses can be decorrelated, and/or may be used to derive detector responses to
@@ -1189,18 +709,18 @@ public class DeshimaData implements Cloneable {
      */
     public class Signal {
         String name;
-        ArrayList<Channel> selection;
+        ArrayList<DeshimaChannel> selection;
 
-        private float[] value, weight;
-        private float[] gain, nonlinear;
-        private float[] channelDep, frameDep, nlFrameDep;
+        float[] value, weight;
+        float[] gain, nonlinear;
+        float[] channelDep, frameDep, nlFrameDep;
 
         boolean solvedSignal[], solvedGains[], solvedNL[];
 
         @SuppressWarnings("unchecked")
-        public Signal(String name, ArrayList<Channel> selection) {
+        public Signal(String name, ArrayList<DeshimaChannel> selection) {
             this.name = name;
-            this.selection = (ArrayList<Channel>) selection.clone();
+            this.selection = (ArrayList<DeshimaChannel>) selection.clone();
 
             value = new float[frames.size()];
             weight = new float[frames.size()];
@@ -1221,7 +741,7 @@ public class DeshimaData implements Cloneable {
             double sum = 0.0, sum2 = 0.0;
             int n = 0;
 
-            for(Frame f : frames) if(f.isValid) {
+            for(DeshimaFrame f : frames) if(f.isValid) {
                 sum += value[f.idx];
                 sum2 += value[f.idx] * value[f.idx];
                 n++;
@@ -1230,14 +750,14 @@ public class DeshimaData implements Cloneable {
             System.out.print(" [" + Util.f5.format(sum / n) + ":" + Util.f5.format(Math.sqrt(sum2 / n - sum / n * sum / n)) + "]");
         }
 
-        public double dep(Channel c) {
+        public double dep(DeshimaChannel c) {
             double dp = channelDep[c.idx];
             if(solvedGains[c.idx]) dp += 1.0;
             if(solvedNL[c.idx]) dp += 1.0;
             return dp;
         }
 
-        public double dep(Frame f) {
+        public double dep(DeshimaFrame f) {
             double dp = frameDep[f.idx];
             if(solvedSignal[f.idx]) dp += 1.0;
             return dp;
@@ -1248,7 +768,7 @@ public class DeshimaData implements Cloneable {
         public void write(String path) throws IOException {
             String fileName = path + name + "-signal.dat";
             try(PrintWriter out = new PrintWriter(new FileOutputStream(fileName))) {
-                for(Frame f : frames) out.println(Util.f5.format(f.time) + "\t" + Util.e5.format(f.isValid && f.weight > 0.0 ? value[f.idx] : Double.NaN)
+                for(DeshimaFrame f : frames) out.println(Util.f5.format(f.time) + "\t" + Util.e5.format(f.isValid && f.weight > 0.0 ? value[f.idx] : Double.NaN)
                         + " \t" + Util.e5.format(f.weight));
                 System.err.println("Written " + fileName);
             }
@@ -1257,7 +777,7 @@ public class DeshimaData implements Cloneable {
         public void writeGains(String path) throws IOException {
             String fileName = path + name + "-gains.dat";
             try(PrintWriter out = new PrintWriter(new FileOutputStream(fileName))) {
-                for(Channel c : channels) out.println(c.idx + "\t" + Util.f5.format(c.frequency) + "\t" + Util.e5.format(gain[c.idx]) + " \t"
+                for(DeshimaChannel c : channels) out.println(c.idx + "\t" + Util.f5.format(c.frequency) + "\t" + Util.e5.format(gain[c.idx]) + " \t"
                         + Util.e5.format(nonlinear[c.idx]) + "\t" + Util.e5.format(c.weight));
 
                 System.err.println("Written " + fileName);
@@ -1284,7 +804,7 @@ public class DeshimaData implements Cloneable {
         }
 
         private void calc() {
-            Channel[] sortedChannel = getSortedChannels();
+            DeshimaChannel[] sortedChannel = getSortedChannels();
 
             IntStream.range(0, sortedChannel.length).parallel().forEach(i -> {
                 for(int j = i + 1; j < sortedChannel.length; j++) {
@@ -1294,7 +814,7 @@ public class DeshimaData implements Cloneable {
                     if(!channels.get(i1).isValid) continue;
                     if(!channels.get(i2).isValid) continue;
 
-                    for(Frame frame : frames) if(frame.isValid && frame.dataFlag[i1] == 0 && frame.dataFlag[i2] == 0) {
+                    for(DeshimaFrame frame : frames) if(frame.isValid && frame.dataFlag[i1] == 0 && frame.dataFlag[i2] == 0) {
                         M[i][j] += frame.weight * frame.data[i1] * frame.data[i2];
                         w[i][j] += frame.weight;
                     }
@@ -1326,15 +846,6 @@ public class DeshimaData implements Cloneable {
             System.err.println("Written " + filename);
         }
     }
-
-    /** Sample flag (for <code>Frame.flag</code>) indicating missing or invalid data */
-    private static byte FLAG_AWOL = 1;
-
-    /** Sample flag (for <code>Frame.flag</code>) indicating a sample that was flagged as a spike */
-    private static byte FLAG_SPIKE = 2;
-
-    /** Sample flag (for <code>Frame.flag</code>) indicating a sample that was temporarily flagged by the user */
-    private static byte FLAG_USER = 8;
 
     /** [Hz] Chopper frequency for setting the number of samples per chopper cycle. It does not need to be super precise. */
     private static double CHOPPER_FREQUENCY = 10.0;
