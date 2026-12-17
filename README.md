@@ -1,6 +1,6 @@
 # CRUSHIMA -- the CRUSH approach for DESHIMA chop-nod observations
 
-This is software for the DESHIMA on-chip spectrometer instrument from TU Delft, created by Attila Kov&aacute;cs (MPIfR) in collaboration with Stefanie Brackenhoff (TU Delft). It is currently in development. Use at your own risk.
+This is software for the DESHIMA on-chip spectrometer instrument from TU Delft. Thi software was created by Attila Kov&aacute;cs (MPIfR) in collaboration with Stefanie Brackenhoff (TU Delft). It is currently in development. Use at your own risk.
 
 
 ## Dependencies and build
