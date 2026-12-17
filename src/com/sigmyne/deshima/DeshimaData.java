@@ -544,10 +544,11 @@ public class DeshimaData implements Cloneable {
         for(int t = 1; t < frames.size(); t++) {
             DeshimaFrame f = frames.get(t);
 
-            if(f.chop != chop) {
-                frames.get(t - 1).isValid = false;
-                frames.get(t).isValid = false;
-                chop = -chop;
+            if(f.isValid && f.chop != chop) {
+                DeshimaFrame prior = frames.get(t - 1);
+                prior.isValid = false;
+                if(prior.isValid) f.isValid = false; // avoid flagging around previously flagged transitions again.
+                chop = f.chop;
             }
         }
     }
@@ -555,7 +556,6 @@ public class DeshimaData implements Cloneable {
     void cushionInvalidFrames() {
         for(int i = 0; i < frames.size() - 1; i++) if(!frames.get(i + 1).isValid) frames.get(i).isValid = false;
         for(int i = frames.size(); --i > 0;) if(!frames.get(i - 1).isValid) frames.get(i).isValid = false;
-
     }
 
     public void level() { channels.parallelStream().forEach(c -> c.level(frames)); }

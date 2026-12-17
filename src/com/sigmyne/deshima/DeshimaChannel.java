@@ -281,7 +281,7 @@ public class DeshimaChannel implements Cloneable, Comparable<DeshimaChannel> {
         if(sky == null) return g;
 
         // sky signal gives differential transparency variation around the mean.
-        return g * (1.0 - sky.gain[idx] * sky.value[f.idx] / f.Tamb);
+        return g * (1.0 - sky.gain[idx] * sky.value[f.idx] / f.Tamb / (1.0 - eps));
     }
 
     void accumulateSource(List<DeshimaFrame> frames, Signal sky, SourceSpectrum s, double samplingInterval) {

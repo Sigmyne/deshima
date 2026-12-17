@@ -18,7 +18,7 @@ public class DeshimaReduce {
     static boolean cushion = false;
     static boolean nonlinear = false;
     static boolean adr = false;
-    static boolean gradients = false;
+    static boolean aliasing = true;
     static String outPath = "." + File.separator;
     static String sourceName = "source";
     static boolean covariance = false;
@@ -38,6 +38,7 @@ public class DeshimaReduce {
         out.println("   -despike=<S/N>      Despike residuals above given S/N (default: " + spikeLevel + ").");
         out.println("   -nonlinear          Solve for non-linear atmospheric response.");
         out.println("   -adr                Remove ADR temperature correlated signals.");
+        out.println("   -noalias            Discard aliased channels with dual frequency response.");
         out.println("   -outpath=<path>     Output directory path (default: '" + outPath + "').");
         out.println("   -name=<string>      source name (default: '" + sourceName + "').");
         out.println("   -log=<path>         Log file path / name (default: '" + logFile + "').");
@@ -67,6 +68,7 @@ public class DeshimaReduce {
                 String key = tokens.nextToken();
 
                 if(key.equals("faint")) isBright = false;
+                else if(key.equals("noalias")) aliasing = false;
                 else if(key.equals("cushion")) cushion = true;
                 else if(key.equals("nonlinear")) nonlinear = true;
                 else if(key.equals("adr")) adr = true;
@@ -139,7 +141,9 @@ public class DeshimaReduce {
 
         if(!isBright) solveSource(source);
 
-        source.addAlisedBins(DeshimaData.bandpass);
+        if(aliasing) source.addAliasedBins(DeshimaData.bandpass);
+        else source.removeAliasedBins(DeshimaData.bandpass);
+
         source.write(outPath + sourceName + ".dat");
 
         if(logFile != null) {

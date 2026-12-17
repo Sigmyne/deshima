@@ -54,9 +54,14 @@ class SourceSpectrum {
 
     public void reset() { for(Bin c : bins) c.reset(); }
 
-    public void addAlisedBins(DeshimaBandpass bandpass) {
+    public void addAliasedBins(DeshimaBandpass bandpass) {
         ArrayList<Bin> base = new ArrayList<>(bins);
         for(Bin bin : base) if(4.0 * bandpass.valueAt(2.0 * bin.frequency) > harmonicFluxFraction) addAlias(bin);
+    }
+
+    public void removeAliasedBins(DeshimaBandpass bandpass) {
+        ArrayList<Bin> base = new ArrayList<>(bins);
+        for(Bin bin : base) if(4.0 * bandpass.valueAt(2.0 * bin.frequency) > harmonicFluxFraction) bins.remove(bin);
     }
 
     private void addAlias(Bin bin) {
