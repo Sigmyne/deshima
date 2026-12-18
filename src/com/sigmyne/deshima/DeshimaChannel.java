@@ -304,6 +304,6 @@ public class DeshimaChannel implements Cloneable, Comparable<DeshimaChannel> {
 
         SourceSpectrum.Bin bin = s.getBin(frequency);
 
-        for(DeshimaFrame frame : frames) frame.data[idx] -= sourceGain(frame, sky) * bin.flux;
+        for(DeshimaFrame frame : frames) frame.data[idx] -= sourceGain(frame, sky) * (bin.flux - bin.base);
     }
 }

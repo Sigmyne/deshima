@@ -625,15 +625,16 @@ public class DeshimaData implements Cloneable {
     public void calcFrameWeights() {
         final Collection<Signal> sigs = signals.values();
         frames.parallelStream().forEach(f -> f.calcWeight(channels, sigs));
-
-        double avew = frames.parallelStream().filter(f -> f.isValid && f.weight > 0.0).mapToDouble(f -> f.weight).average().orElse(1.0);
-        frames.parallelStream().forEach(f -> f.weight /= avew);
     }
 
-    public void flagFrameWeightsBelow(double min) {
+    public void checkFrameWeights(double min, double max) {
         frames.parallelStream().forEach(f -> {
-            if(f.weight < min) f.weight = 0.0F;
+            if(!Double.isFinite(f.weight) || f.weight < min) f.weight = 0.0;
+            else if(f.weight > max) f.weight = max;
         });
+
+        double avew = frames.parallelStream().filter(f -> f.isValid).mapToDouble(f -> f.weight).average().orElse(1.0);
+        frames.parallelStream().forEach(f -> f.weight /= avew);
     }
 
     public void despike(double level) { frames.parallelStream().forEach(f -> f.despike(channels, level)); }

@@ -35,6 +35,7 @@ public class DeshimaReduce {
         out.println("   -despike=<S/N>      Despike residuals above given S/N (default: " + spikeLevel + ").");
         out.println("   -nonlinear          Solve for non-linear atmospheric response.");
         out.println("   -adr                Remove ADR temperature correlated signals.");
+        out.println("   -noscanweights      Do not re-weight scan spectra before coadding.");
         out.println("   -noalias            Discard aliased channels with dual frequency response.");
         out.println("   -outpath=<path>     Output directory path (default: '" + outPath + "').");
         out.println("   -name=<string>      source name (default: '" + sourceName + "').");
@@ -57,6 +58,7 @@ public class DeshimaReduce {
         boolean faint = false;
         boolean nonlinear = false;
         boolean adr = false;
+        boolean scanWeight = true;
         boolean aliasing = true;
         boolean covariance = false;
         boolean diagnostics = false;
@@ -76,6 +78,7 @@ public class DeshimaReduce {
                 else if(key.equals("adr")) adr = true;
                 else if(key.equals("nods")) nodCycles = Integer.parseInt(tokens.nextToken());
                 else if(key.equals("despike")) spikeLevel = Double.parseDouble(tokens.nextToken());
+                else if(key.equals("noscanweights")) scanWeight = false;
                 else if(key.equals("rounds")) rounds = Integer.parseInt(tokens.nextToken());
                 else if(key.equals("outPath")) {
                     outPath = tokens.nextToken();
@@ -96,7 +99,7 @@ public class DeshimaReduce {
         for(int i = 0; i < rounds; i++) {
             System.out.println("Round " + (i + 1) + ":");
 
-            if(!faint) solveSource(source);
+            if(!faint) solveSource(source, scanWeight && i > rounds / 2);
 
             for(DeshimaData data : scans) {
                 data.calcChopResponse();
@@ -132,16 +135,16 @@ public class DeshimaReduce {
                 System.out.print(" " + Util.f3.format(1000.0 * data.net));
 
                 data.calcFrameWeights();
-                data.flagFrameWeightsBelow(0.2);
+                data.checkFrameWeights(0.2, 2.0);
 
-                data.despike(spikeLevel);
+                if(i > 0) data.despike(spikeLevel);
                 data.notchFilter(4096);
             }
 
             System.out.println();
         }
 
-        if(faint) solveSource(source);
+        if(faint) solveSource(source, scanWeight);
 
         if(aliasing) source.addAliasedBins(DeshimaData.bandpass);
         else source.removeAliasedBins(DeshimaData.bandpass);
@@ -199,11 +202,34 @@ public class DeshimaReduce {
         else for(DeshimaData part : data.splitNods(nodCycles)) addScan(part);
     }
 
-    private static void solveSource(SourceSpectrum source) {
+    private static void solveSource(SourceSpectrum source, boolean weight) {
         source.reset();
-        for(DeshimaData data : scans) data.accumulateSource(source);
-        source.norm();
+
+        // Derive a new model incrementally
+        for(DeshimaData data : scans) {
+            SourceSpectrum scanSource = source.copy();
+
+            // Get incremental source change
+            data.accumulateSource(scanSource);
+            scanSource.norm();
+
+            // Add base model (from prior iteration)
+            scanSource.addBase();
+
+            // Noise weight spectrum
+            if(weight) {
+                double chi2 = scanSource.getRobustDiffChi2();
+                scanSource.weightScale(1.0 / chi2);
+                // System.err.print(" [" + Util.f3.format(1.0 / chi2) + "]");
+            }
+
+            // Add to combined source
+            source.add(scanSource);
+        }
+
+        // if(weight) System.err.print(" [SW]");
+
+        // Remove the incremtal source change from the timestreams
         for(DeshimaData data : scans) data.extractSource(source);
-        source.addBase();
     }
 }

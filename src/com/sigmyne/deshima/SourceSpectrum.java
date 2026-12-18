@@ -23,8 +23,25 @@ import jnum.data.fitting.Minimizer;
 import jnum.data.fitting.Parameter;
 import jnum.fft.FloatFFT;
 
-class SourceSpectrum {
+class SourceSpectrum implements Cloneable {
     ArrayList<Bin> bins = new ArrayList<>();
+
+    @Override
+    protected SourceSpectrum clone() {
+        try {
+            return (SourceSpectrum) super.clone();
+        }
+        catch(CloneNotSupportedException e) {
+            return null;
+        }
+    }
+
+    public SourceSpectrum copy() {
+        SourceSpectrum copy = clone();
+        copy.bins = new ArrayList<>(bins.size());
+        for(Bin bin : bins) copy.bins.add(bin.clone());
+        return copy;
+    }
 
     public Bin getBin(double frequency) {
         double mind = Double.POSITIVE_INFINITY;
@@ -179,6 +196,8 @@ class SourceSpectrum {
             return frequency < c.frequency ? -1 : 1;
         }
 
+        public double rms() { return 1.0 / Math.sqrt(weight); }
+
         public double s2n() { return flux * Math.sqrt(weight); }
 
         public boolean isValid() { return weight > 0.0 && !Double.isNaN(flux); }
@@ -232,6 +251,26 @@ class SourceSpectrum {
             n++;
         }
         return sum / n;
+    }
+
+    public double getRobustDiffChi2() {
+        double[] chi2 = new double[bins.size()];
+        int n = 0;
+
+        DataPoint last = null;
+        for(Bin bin : bins) if(bin.isValid()) {
+            DataPoint p = new DataPoint(bin.flux, bin.rms());
+
+            if(last != null) {
+                last.subtract(p);
+                double d = last.significance();
+                chi2[n++] = d * d;
+            }
+
+            last = p;
+        }
+
+        return Statistics.median(chi2, 0, n) / Statistics.medianNormalizedVariance / 2.0;
     }
 
     public double getRobustChi2() {

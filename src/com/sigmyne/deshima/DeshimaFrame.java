@@ -153,7 +153,6 @@ public class DeshimaFrame {
             for(Signal signal : signals) n -= signal.frameDep[idx] + signal.nlFrameDep[idx];
 
             weight = n > 1 ? (n - 1) / chi2 : 0.0;
-            if(weight > 1.0) weight = 1.0;
         }
     }
 
