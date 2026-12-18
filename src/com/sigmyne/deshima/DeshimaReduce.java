@@ -14,7 +14,7 @@ public class DeshimaReduce {
 
     // Configurable settings
     static int rounds = 10;
-    static int nodCycles = 2;
+    static int nodCycles = 5;
     static double spikeLevel = 6.0;
     static boolean cushion = false;
 
@@ -101,7 +101,7 @@ public class DeshimaReduce {
             for(DeshimaData data : scans) {
                 data.calcChopResponse();
 
-                // Solve for the atsmosheric fluctuations, and gains
+                // Solve for the atmosheric fluctuations, and gains
                 // (optionally also for the nonlinear reaponse, if needed).
                 data.decorrelate("sky", data.channels);
                 data.calcGains("sky");

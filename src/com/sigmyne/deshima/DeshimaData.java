@@ -97,8 +97,8 @@ public class DeshimaData implements Cloneable {
     }
 
     /**
-     * Reads the timestream data from the specified file. Currently, it handles timestreams both in FITS format (if the fina name contains ".fits" or ".fz"
-     * extnesion -- case insensitive); and the old CSV format.
+     * Reads the timestream data from the specified file. Currently, it handles timestreams both in FITS format (if the final name contains ".fits" or ".fz"
+     * extension -- case insensitive); and the old CSV format.
      * 
      * @param filename
      *                     The file name / path.
@@ -412,10 +412,7 @@ public class DeshimaData implements Cloneable {
 
     public float[] timestream(DeshimaChannel c) {
         float[] series = new float[frames.size()];
-        for(int t = 0; t < series.length; t++) {
-            DeshimaFrame f = frames.get(t);
-            if(f.isValid && f.dataFlag[c.idx] == 0) series[t] = f.data[c.idx];
-        }
+        frames.parallelStream().filter(f -> f.isValid && f.dataFlag[c.idx] == 0).forEach(f -> series[f.idx] = f.data[c.idx]);
         return series;
     }
 
@@ -451,10 +448,10 @@ public class DeshimaData implements Cloneable {
 
         Signal sky = signals.get("sky");
 
-        s = new Signal("chopped-sky", channels);
-        for(DeshimaFrame f : frames) if(f.isValid) s.value[f.idx] = f.chop * sky.value[f.idx];
-        signals.put(s.name, s);
-        return s;
+        final Signal choppedSky = new Signal("chopped-sky", channels);
+        frames.parallelStream().filter(f -> f.isValid).forEach(f -> choppedSky.value[f.idx] = f.chop * sky.value[f.idx]);
+        signals.put(choppedSky.name, choppedSky);
+        return choppedSky;
     }
 
     public Signal getADRSignal() {
@@ -462,19 +459,14 @@ public class DeshimaData implements Cloneable {
         Signal s = signals.get(name);
         if(s != null) return s;
 
-        s = new Signal(name, channels);
-        double ave = 0.0;
+        Signal adr = new Signal(name, channels);
 
-        for(DeshimaFrame f : frames) {
-            s.value[f.idx] = f.Tadr;
-            ave += s.value[f.idx];
-        }
+        float ave = (float) frames.parallelStream().filter(f -> f.isValid).mapToDouble(f -> f.Tadr).average().orElse(0.0);
 
-        ave /= frames.size();
-        for(DeshimaFrame f : frames) s.value[f.idx] -= ave;
+        frames.parallelStream().forEach(f -> adr.value[f.idx] = f.Tadr - ave);
 
-        signals.put(s.name, s);
-        return s;
+        signals.put(adr.name, adr);
+        return adr;
     }
 
     public DeshimaChannel[] getSortedChannels() {
@@ -590,7 +582,7 @@ public class DeshimaData implements Cloneable {
         if(s == null) throw new IllegalStateException("No signal for name '" + signalName + "'");
         s.clearNLFrameDeps();
         s.selection.parallelStream().forEach(c -> c.solveNonlinearity(s, frames));
-        s.applyFrameDeps();
+        s.applyNLFrameDeps();
     }
 
     public void calcChopResponse() {
@@ -626,20 +618,16 @@ public class DeshimaData implements Cloneable {
         final Collection<Signal> sigs = signals.values();
         channels.parallelStream().forEach(c -> c.calcWeight(frames, sigs));
 
-        double sumw = 0.0;
-        int n = 0;
-
-        for(DeshimaChannel c : channels) if(c.isValid) {
-            sumw += c.weight;
-            n++;
-        }
-
-        net = Math.sqrt(n / sumw * samplingInterval);
+        double avew = channels.stream().filter(c -> c.isValid).mapToDouble(c -> c.weight).average().orElse(0.0);
+        net = Math.sqrt(samplingInterval / avew);
     }
 
     public void calcFrameWeights() {
         final Collection<Signal> sigs = signals.values();
         frames.parallelStream().forEach(f -> f.calcWeight(channels, sigs));
+
+        double avew = frames.parallelStream().filter(f -> f.isValid && f.weight > 0.0).mapToDouble(f -> f.weight).average().orElse(1.0);
+        frames.parallelStream().forEach(f -> f.weight /= avew);
     }
 
     public void flagFrameWeightsBelow(double min) {
@@ -687,7 +675,8 @@ public class DeshimaData implements Cloneable {
 
         double minutes = (frames.size() * samplingInterval) / 60.0;
         int valids = 0;
-        for(DeshimaFrame f : frames) if(f.isValid && f.weight > 0.0) valids++;
+
+        valids = (int) frames.parallelStream().filter(f -> f.isValid && f.weight > 0.0).count();
 
         double validFrac = (double) valids / frames.size();
 
@@ -749,39 +738,38 @@ public class DeshimaData implements Cloneable {
 
         private void clearFrameDeps() {
             Arrays.fill(frameDep, 0.0F);
-            for(DeshimaFrame f : frames) f.dp = 0.0;
+            frames.parallelStream().forEach(f -> f.dp = 0.0);
         }
 
         private void clearNLFrameDeps() {
             Arrays.fill(nlFrameDep, 0.0F);
-            for(DeshimaFrame f : frames) f.dp = 0.0;
+            frames.parallelStream().forEach(f -> f.dp = 0.0);
         }
 
         private void clearChannelDeps() {
             Arrays.fill(channelDep, 0.0F);
-            for(DeshimaChannel c : channels) c.dp = 0.0;
+            channels.stream().forEach(c -> c.dp = 0.0);
         }
 
         private void applyFrameDeps() {
-            for(DeshimaFrame f : frames) {
+            frames.parallelStream().forEach(f -> {
                 frameDep[f.idx] = (float) f.dp;
                 f.dp = 0.0;
-            }
+            });
         }
 
         private void applyNLFrameDeps() {
-            for(DeshimaFrame f : frames) {
+            frames.parallelStream().forEach(f -> {
                 nlFrameDep[f.idx] = (float) f.dp;
                 f.dp = 0.0;
-            }
+            });
         }
 
         private void applyChannelDeps() {
-            for(DeshimaChannel c : channels) {
+            channels.stream().forEach(c -> {
                 channelDep[c.idx] = (float) c.dp;
                 c.dp = 0.0;
-
-            }
+            });
         }
 
         public void printStats() {
