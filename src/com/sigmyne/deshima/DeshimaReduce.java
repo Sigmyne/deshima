@@ -14,7 +14,7 @@ public class DeshimaReduce {
 
     // Configurable settings
     static int rounds = 10;
-    static int nodCycles = 5;
+    static int nodCycles = 2;
     static double spikeLevel = 6.0;
     static boolean cushion = false;
 
@@ -199,15 +199,20 @@ public class DeshimaReduce {
         for(DeshimaChannel c : data.channels) source.addBin(c);
 
         if(nodCycles == 0) addScan(data);
-        else for(DeshimaData part : data.splitNods(nodCycles)) addScan(part);
+        else for(DeshimaData segment : data.splitNods(nodCycles)) addScan(segment);
     }
 
     private static void solveSource(SourceSpectrum source, boolean weight) {
+        // Resets the bins, saving the prior (base) model.
         source.reset();
 
-        // Derive a new model incrementally
+        // A template for creating empty copies for the incremental source models,
+        // with the same base solution.
+        SourceSpectrum incremental = source.copy();
+
+        // Derive a new model incrementally from each scan
         for(DeshimaData data : scans) {
-            SourceSpectrum scanSource = source.copy();
+            SourceSpectrum scanSource = incremental.copy();
 
             // Get incremental source change
             data.accumulateSource(scanSource);
@@ -216,10 +221,11 @@ public class DeshimaReduce {
             // Add base model (from prior iteration)
             scanSource.addBase();
 
-            // Noise weight spectrum
+            // Noise weight the scan spectrum
             if(weight) {
-                double chi2 = scanSource.getRobustDiffChi2();
-                scanSource.weightScale(1.0 / chi2);
+                // Calculate chi^2, but enforce >= 1 to be realistic
+                double chi2 = Math.max(1.0, scanSource.getRobustDiffChi2());
+                scanSource.scaleWeights(1.0 / chi2);
                 // System.err.print(" [" + Util.f3.format(1.0 / chi2) + "]");
             }
 
@@ -229,7 +235,7 @@ public class DeshimaReduce {
 
         // if(weight) System.err.print(" [SW]");
 
-        // Remove the incremtal source change from the timestreams
+        // Remove the incremental source change from the timestreams
         for(DeshimaData data : scans) data.extractSource(source);
     }
 }

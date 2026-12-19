@@ -26,6 +26,8 @@ import jnum.fft.FloatFFT;
 class SourceSpectrum implements Cloneable {
     ArrayList<Bin> bins = new ArrayList<>();
 
+    private double weightScale = 1.0;
+
     @Override
     protected SourceSpectrum clone() {
         try {
@@ -270,7 +272,7 @@ class SourceSpectrum implements Cloneable {
             last = p;
         }
 
-        return Statistics.median(chi2, 0, n) / Statistics.medianNormalizedVariance / 2.0;
+        return Statistics.median(chi2, 0, n) / (2.0 * Statistics.medianNormalizedVariance);
     }
 
     public double getRobustChi2() {
@@ -282,7 +284,12 @@ class SourceSpectrum implements Cloneable {
         return Statistics.median(chi2, 0, n) / Statistics.medianNormalizedVariance;
     }
 
-    public void weightScale(double factor) { for(Bin bin : bins) bin.weight *= factor; }
+    public void scaleWeights(double factor) {
+        for(Bin bin : bins) bin.weight *= factor;
+        weightScale *= factor;
+    }
+
+    public double getWeightScale() { return weightScale; }
 
     public Continuum fitContinuum(int order) {
         Continuum c = new Continuum();
