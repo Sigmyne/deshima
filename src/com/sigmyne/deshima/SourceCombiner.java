@@ -60,7 +60,7 @@ public class SourceCombiner {
             else {
                 SourceSpectrum source = new SourceSpectrum();
                 source.read(arg);
-                if(noiseWeight) source.scaleWeights(1.0 / source.getRobustChi2());
+                if(noiseWeight) source.scaleWeights(1.0 / source.getRobustDiffChi2());
                 combined.add(source);
                 components.add(source);
             }
